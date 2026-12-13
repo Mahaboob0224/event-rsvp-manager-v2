@@ -195,6 +195,13 @@ CodeZero was used for repository analysis, formal implementation plans, security
 
 The separate CodeZero development activity report contains evidence, limitations and Git checkpoints.
 
+### CodeZero Development Activity Report
+
+| Document | Access |
+|---|---|
+| PDF report | [View PDF report](docs/CodeZero_Development_Activity_Report.pdf) |
+| Word document | [View or download Word report](docs/CodeZero_Development_Activity_Report.docx) |
+
 ## Limitations and deployment notes
 
 The final checkpoint was verified locally, not in a hosted production environment. Production deployment requires HTTPS, a same-origin API proxy or equivalent configuration, protected environment variables and a review of rate limiting and operational security. Login throttling is in-memory in the inspected upgrade baseline; distributed throttling was deferred. A separate comprehensive authorization audit, additional edge-case phase and component-refactoring phase were not performed. Passing tests do not establish that the application is vulnerability-free.
