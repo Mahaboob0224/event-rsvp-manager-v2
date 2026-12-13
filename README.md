@@ -1,3 +1,7 @@
+## 🚀 Live Demo
+
+[Launch RSVP Studio](https://rsvpstudio.up.railway.app)
+
 # Event RSVP Manager V2 — RSVP Studio
 
 A MERN full-stack application for public event discovery, attendee registration and secure staff-led event management. Developed by **Neeli Mahaboob Peera** for the Frigga Cloud Software Developer Intern assessment.
