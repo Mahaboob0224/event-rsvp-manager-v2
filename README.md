@@ -4,7 +4,35 @@ A MERN full-stack application for public event discovery, attendee registration 
 
 **Repository:** https://github.com/Mahaboob0224/event-rsvp-manager-v2  
 **Verified checkpoint:** `96e1982` (`master`)  
-**Automated verification:** 94 passed, 0 failed, 0 skipped; production frontend build passed.
+**Local verification:** All 94 baseline tests and eight production regression tests passed. The Vite production build passed.
+
+## Deploy one service on Railway
+
+Use the repository root with Node 24.x and npm 11. Railway reads `railway.json` and uses Railpack, `npm run build:railway` and `npm start`. Generate a public HTTPS domain. Express serves the Vite build and the relative API on the same origin. No separate frontend service is needed.
+
+Set these service variables before starting.
+
+- Set `NODE_ENV=production`. Let Railway inject `PORT`. The server listens on all interfaces and defaults to 5000 locally.
+- Store the Atlas connection string with database name in `MONGO_URI`. Allow the service's outbound address in Atlas network access and grant the database user permission to read, write and create indexes for this database. Verify connectivity from Railway.
+- Generate a private random `JWT_SECRET` of at least 32 characters. Set `ADMIN_EMAIL` and a unique `ADMIN_PASSWORD` (12–128 characters) for initial bootstrap. Existing admins are preserved. Keep credentials out of Git and client variables. Root startup uses injected variables without loading a dotenv file.
+
+Railway checks `/api/health` for up to 300 seconds and retries failed starts up to three times. An uncached 200 requires a connected database and successful ping within two seconds. A 503 means the database is unavailable. Check Atlas access, session indexes and service variables if startup fails.
+
+Login allows ten attempts per minute per socket IP per process. Successful authentication resets that counter. Clients behind one proxy can share the limit, and replicas have independent counters. Verify ingress isolation and forwarded header rewriting before trusting proxy headers. See [Railway request headers](https://docs.railway.com/networking/public-networking/specs-and-limits).
+
+### Local production checks
+
+Run from the root with Node 24 and npm 11.
+
+```sh
+npm run install:deps
+npm test
+npm run build
+npm run smoke:production
+npm run smoke:production -- --interactive
+```
+
+The smoke check starts a disposable MongoDB and a production server on a temporary port. Interactive mode stays open until Enter or Ctrl+C. Use an isolated development machine because the server binds all interfaces. The Railway build installs only runtime server packages. Run `npm run install:deps` again after `npm run build:railway` to restore the test tools.
 
 ## Features
 
@@ -67,7 +95,7 @@ server/
 
 ## Getting started
 
-Prerequisites: Node.js 22.12+ (a supported current LTS release is recommended), npm, Git, and MongoDB Atlas or a local MongoDB instance.
+Prerequisites include Node.js 24.x, npm 11, Git, and MongoDB Atlas or a local MongoDB instance.
 
 Clone and install dependencies from Windows CMD:
 
@@ -177,9 +205,10 @@ Tests use isolated MongoDB Memory Server instances; a compatible MongoDB binary 
 | Event approval additions | 40 |
 | Authentication additions | 36 |
 | UI additions | 6 |
-| **Total** | **94** |
+| Production readiness, hosting, startup and login throttling | 8 |
+| **Total** | **102** |
 
-Final reported result: 94 passed, zero failures or skips; Vite build completed in 157 ms. The developer confirmed local manual browser verification. Client regression tests cover markup and state logic rather than live browser automation.
+The original checkpoint had 94 passing tests. The expanded local suite passed with zero failures or skips. Client regression tests cover markup and state logic. Verify the complete browser workflows separately before release.
 
 ## AI-assisted development experience
 
