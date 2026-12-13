@@ -1,120 +1,200 @@
-# Event RSVP Manager — RSVP Studio
+# Event RSVP Manager V2 — RSVP Studio
 
-MERN event management application with public event discovery and dedicated registration, staff authentication, admin and employee workspaces, event assignment, capacity analytics and masked attendee export.
+A MERN full-stack application for public event discovery, attendee registration and secure staff-led event management. Developed by **Neeli Mahaboob Peera** for the Frigga Cloud Software Developer Intern assessment.
 
-## Setup (Windows CMD)
-Install Node.js 22.12+ and create a MongoDB Atlas database. From this project folder:
+**Repository:** https://github.com/Mahaboob0224/event-rsvp-manager-v2  
+**Verified checkpoint:** `96e1982` (`master`)  
+**Automated verification:** 94 passed, 0 failed, 0 skipped; production frontend build passed.
 
-```cmd
-cd server
-npm ci
-copy .env.example .env
-```
-Edit `.env`: set your Atlas MONGO_URI, a unique random JWT_SECRET (generate with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`), ADMIN_EMAIL and a unique ADMIN_PASSWORD of at least 12 characters. Never commit `.env`. The first startup creates the admin only if none exists; changing the environment password later does not reset an existing admin.
+## Features
 
-```cmd
-npm start
-```
-In a second terminal from the project root:
-```cmd
-cd client
-npm ci
-npm run dev
-```
-Open http://localhost:5173. Use Staff login with the credentials you configured. Existing events remain in the database; assign them to employees from the admin workspace.
+- Public event browsing and RSVP without a participant account.
+- Capacity tracking and atomic registration updates to prevent duplicate registrations and overbooking.
+- Admin and employee dashboards, employee account management and event assignment.
+- Employee-created events require administrator approval; pending and rejected events are not publicly listed. Employees can revise and resubmit rejected events.
+- Staff authentication with signed JWTs, salted scrypt password hashes, role checks and scoped event access.
+- Server-side logout, session-specific revocation and account-wide invalidation after password resets or deactivation.
+- Attendee management and CSV export with masked attendee information in staff responses.
+- Responsive light/dark themes, persisted preference, system-theme detection and accessible password visibility controls.
+
+## Technology stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | React, Vite, CSS, JavaScript |
+| Backend | Node.js, Express |
+| Database | MongoDB / MongoDB Atlas, Mongoose |
+| Security | Node crypto, scrypt, HS256 JWT, MongoDB session revocation |
+| Testing | Node test runner, Supertest, mongodb-memory-server |
+| Development | VS Code, Git, GitHub, CodeZero |
 
 ## Architecture
-React/Vite → Express REST API → Mongoose → MongoDB. Hash-based page routing, signed HS256 JWT sessions (8 hours), Node crypto scrypt password hashing, staff middleware and scoped event queries. Public responses omit attendee identities; staff responses mask emails. Admin creates employees and assigns events; employees create self-assigned events and manage their assigned events; only admin deletes events. Public users register without accounts. The original atomic RSVP update prevents duplicate emails and overbooking. Event banners use HTTPS image URLs, not uploads. Past events are labelled started (no end time is stored).
 
-## Event approvals
-
-Admin-created events publish immediately. Employee-created events start as PENDING and are assigned to their creator. Only APPROVED events appear publicly or accept registrations. Older records without a status remain public and a missing revision counts as zero. No migration is needed.
-
-An employee changing event details sends the event back to PENDING and clears the review. Existing attendees keep their bookings while registration pauses. Unchanged submissions leave the review intact. Admin edits and assignments preserve status. Only admins can review or delete events.
-
-### API
-
-Use the staff bearer token and read the current revision from `GET /api/events/manage`. Employees see assigned events only. Reviewer identity is admin-only. Public responses omit review fields and attendee identities.
-
-| Request | JSON body and behavior |
-| --- | --- |
-| POST /api/events | Send event details. New events start at revision 1. |
-| PUT /api/events/:id | Send expectedRevision and editable fields (title, description, location, date, capacity, category, banner). Admins may also send assignedEmployee. |
-| PATCH /api/events/:id/approve | Send `{"expectedRevision":1}`. Requires a pending event with a future start. |
-| PATCH /api/events/:id/reject | Send `{"expectedRevision":1,"rejectionReason":"Please confirm the room."}`. Requires a pending event and 1–500 characters after trimming. |
-
-Each actual edit, assignment change or decision increments the revision. Missing or invalid revisions and approval after the start return 400. Stale revisions and competing decisions return 409. Reload and review the latest details before retrying. Hidden events return 404 for public detail and RSVP requests.
-
-## Demonstration and manual checks
-
-1. In a test workspace, create an employee as admin. As that employee, submit a future event. Check the pending badge and verify the event is absent from Explore events.
-2. As admin, follow the pending count to `#/staff/approvals`. Reject the event with a reason. Check the count drops and the employee sees the reason.
-3. Change the location as the employee and resubmit. Open the queue in two admin tabs. Approve in one and attempt a second decision in the other. Confirm the stale tab reports a conflict and refreshes.
-4. Register publicly. Edit the published event as its assigned employee and verify registration pauses until reapproval. Check the existing booking and masked CSV under Registrations. Verify cancellation frees the seat and another employee cannot manage the event.
-
-## Staff sessions and rollout
-
-All staff must sign in again after this upgrade. The server rejects older JWTs.
-Existing password hashes remain valid. A missing account `tokenVersion` counts
-as zero, so existing accounts need no backfill. Each login creates a distinct
-HS256 bearer token with an eight-hour lifetime.
-
-- A password reset or deactivation invalidates all previous sessions. Reactivating
-  an employee never restores those sessions. Requests already authorized may finish.
-- Sign out sends `POST /api/staff/logout` with the current bearer token and
-  immediately clears local staff state. A 204 confirms revocation for that session
-  only. Repeating the request with the same otherwise valid token also returns 204.
-  If confirmation fails, the browser warns the user. The token may still work
-  until expiry, successful revocation, password reset or deactivation.
-- A 401 from a protected request clears the matching session. A 403 means the
-  user lacks permission and stays signed in. A session database outage returns
-  503 on protected checks or logout. The client keeps the session on transient
-  request errors except when the user explicitly signs out.
-
-Pause authenticated traffic while replacing all older validators and deploying
-the matching client. Before listening, the API creates and checks a unique
-`jti` index and an `expiresAt` TTL index with `expireAfterSeconds: 0` on
-`revokedsessions`. Verify index permissions and readiness before resuming traffic.
-Only session identifiers and expiry times are needed for revocation. JWT expiry
-is enforced on requests even if MongoDB cleanup runs later.
-
-For rollback, keep authenticated traffic paused and restore client and server
-together. Preserve version fields, revocation records, indexes and current password
-hashes. Obtain authorization to rotate the signing key across all instances before
-reopening access so older validators cannot revive invalidated tokens.
-
-## Tests
-
-Run from the project root on Windows.
-
-```cmd
-npm.cmd --prefix server test
-npm.cmd --prefix client run build
-git diff --check
-git diff --stat
-git status --short
+```text
+Public visitors / Admin / Employee
+              |
+       React + Vite UI
+              |
+       API client (api.js)
+              |
+       Express REST API
+       /             \\
+ Events routes    Staff routes + auth middleware
+       \\             /
+         Mongoose models
+              |
+ MongoDB: Events, Users, RevokedSessions
 ```
 
-The server suite uses MongoMemoryServer in isolation and may download a compatible MongoDB binary. The Phase 1 baseline is 88 tests, including 52 original event and workflow scenarios and 36 authentication cases. These cover signed claims, legacy accounts, simultaneous resets and logouts, database failures, index readiness and deferred client API responses.
+Events contain embedded attendee records. The registration operation checks eligibility, capacity and email uniqueness in an atomic database update. Staff routes enforce authentication and authorization on the server, independently of UI controls. JWTs have an eight-hour lifetime; session identifiers support individual revocation, and account token versions invalidate older sessions. Revocation records expire using a TTL index. Database revocation failures fail closed.
 
-For a browser smoke test in an isolated workspace, delay staff requests, sign out
-and sign in as a different employee. Release the old responses and check that
-neither protected data nor errors cross accounts. Check that a 403 preserves
-the current session. Exercise approval, rejection, resubmission, public RSVP
-and cancellation separately from the automated API tests.
+### Repository structure
 
-## AI development experience
-The original version was developed with another AI assistant and CodeZero. The following CodeZero activities were completed on the original version and verified by the developer:
+```text
+client/
+  src/
+    App.jsx, api.js, main.jsx, styles.css, theme.js
+    components/   # EventForm, AttendeeList, ThemeToggle, PasswordInput
+server/
+  app.js, server.js
+  middleware/auth.js
+  models/         # Event, User, RevokedSession
+  routes/         # events, staff
+  services/security.js
+  test/           # events, sessions, auth, auth-client, ui-client
+  .env.example
+```
 
-| Task | Contribution |
+## Getting started
+
+Prerequisites: Node.js 22.12+ (a supported current LTS release is recommended), npm, Git, and MongoDB Atlas or a local MongoDB instance.
+
+Clone and install dependencies from Windows CMD:
+
+```cmd
+git clone https://github.com/Mahaboob0224/event-rsvp-manager-v2.git
+cd event-rsvp-manager-v2
+npm ci --prefix server
+npm ci --prefix client
+copy server\.env.example server\.env
+```
+
+On macOS/Linux, replace the copy command with `cp server/.env.example server/.env`.
+
+Edit `server/.env` using your own values:
+
+```dotenv
+PORT=5000
+MONGO_URI=mongodb://127.0.0.1:27017/event_rsvp
+JWT_SECRET=<unique-random-secret>
+ADMIN_EMAIL=admin@example.com
+ADMIN_PASSWORD=<unique-strong-password>
+```
+
+For Atlas, use your own connection URI, create a database user and configure network access. Generate a secret locally with:
+
+```cmd
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
+
+Use a unique admin password of at least 12 characters. Never commit `.env`, real credentials or JWTs. The initial startup creates an admin if none exists; changing the environment password does not reset an existing account.
+
+### Run locally
+
+Terminal 1, from the repository root:
+
+```cmd
+npm run start --prefix server
+```
+
+Terminal 2:
+
+```cmd
+npm run dev --prefix client
+```
+
+Open the URL printed by Vite (normally `http://localhost:5173`). Staff login uses the configured admin account. The development frontend proxies API requests to the backend.
+
+## Demonstration workflow
+
+1. Sign in as admin and create a test employee.
+2. Sign in as the employee and create a future event; verify it is pending.
+3. Sign in as admin and approve the event.
+4. Open the public event listing and register an attendee.
+5. Review attendee management and CSV export using an authorized staff account.
+6. Test light/dark mode, refresh persistence and password visibility.
+7. Use separate browser profiles to demonstrate individual logout and account-wide invalidation after a password reset.
+
+This walkthrough is the local demo. A hosted demo URL has not been supplied or verified. Local application screenshots are included below.
+
+## Application screenshots
+
+The following screenshots show the locally running application in dark mode.
+
+### Public homepage
+
+![Public homepage](docs/screenshots/homepage.webp)
+
+Public landing page with the dark theme and event discovery.
+
+### Staff sign-in
+
+![Staff sign-in](docs/screenshots/staff-login.webp)
+
+Staff login with a masked password and visibility control.
+
+### Administrator dashboard
+
+![Administrator dashboard](docs/screenshots/admin-dashboard.webp)
+
+Administrative navigation, approval queue count and event capacity metrics.
+
+### Employee dashboard
+
+![Employee dashboard](docs/screenshots/employee-dashboard.webp)
+
+Employee workspace with event and registration metrics.
+
+### Event exploration
+
+![Event exploration](docs/screenshots/event-exploration.webp)
+
+Searchable event listings with availability and registration status.
+
+## Testing
+
+```cmd
+npm test --prefix server
+npm run build --prefix client
+git diff --check
+```
+
+Tests use isolated MongoDB Memory Server instances; a compatible MongoDB binary may be downloaded on first run. Do not point tests at production data.
+
+| Test group | Passed |
+|---|---:|
+| Upgraded baseline | 12 |
+| Event approval additions | 40 |
+| Authentication additions | 36 |
+| UI additions | 6 |
+| **Total** | **94** |
+
+Final reported result: 94 passed, zero failures or skips; Vite build completed in 157 ms. The developer confirmed local manual browser verification. Client regression tests cover markup and state logic rather than live browser automation.
+
+## AI-assisted development experience
+
+CodeZero was used for repository analysis, formal implementation plans, security review, code changes, regression tests and verification. The developer approved plans, resolved permission checkpoints, performed local manual testing and committed changes.
+
+| CodeZero task | Outcome |
 |---|---|
-| All set with the repo? | Inspected repository and branch state |
-| Reject past dates when creating an event, and update the tests. | API validation and regression test |
-| Explain how an RSVP request flows from React to MongoDB, with file names. | Explained atomic registration workflow |
-| Move the attendee list from EventCard.jsx into an AttendeeList component without changing behaviour. | Extracted reusable component |
-| Add a test for cancelling a registration that doesn't exist. | Added HTTP 404 test |
+| Event approval workflow | Pending/approved/rejected lifecycle, public filtering and concurrency checks; 52 tests passed |
+| Authentication security audit | Identified session invalidation, logout and JWT validation gaps; scoped remediation |
+| Session security implementation and testing | Persistent revocation, token versions, strict claims and stale-response handling; 88 tests passed |
+| Global theme support | Persisted light/dark mode and shared navigation toggle |
+| Password visibility | Reusable accessible control across login and employee forms; UI work brought total to 94 tests |
 
-The approval workflow extends the multi-page staff dashboard. The automated tests cover employee authorization and public event visibility.
+The separate CodeZero development activity report contains evidence, limitations and Git checkpoints.
 
-## Limitations
-Local development configuration; production deployment requires HTTPS, same-origin API hosting or proxy, production rate limiting and security review. Login throttling is in-memory. No participant account or self-service cancellation. No screenshot evidence included yet.
+## Limitations and deployment notes
+
+The final checkpoint was verified locally, not in a hosted production environment. Production deployment requires HTTPS, a same-origin API proxy or equivalent configuration, protected environment variables and a review of rate limiting and operational security. Login throttling is in-memory in the inspected upgrade baseline; distributed throttling was deferred. A separate comprehensive authorization audit, additional edge-case phase and component-refactoring phase were not performed. Passing tests do not establish that the application is vulnerability-free.
