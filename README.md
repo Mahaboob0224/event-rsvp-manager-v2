@@ -52,6 +52,37 @@ Each actual edit, assignment change or decision increments the revision. Missing
 3. Change the location as the employee and resubmit. Open the queue in two admin tabs. Approve in one and attempt a second decision in the other. Confirm the stale tab reports a conflict and refreshes.
 4. Register publicly. Edit the published event as its assigned employee and verify registration pauses until reapproval. Check the existing booking and masked CSV under Registrations. Verify cancellation frees the seat and another employee cannot manage the event.
 
+## Staff sessions and rollout
+
+All staff must sign in again after this upgrade. The server rejects older JWTs.
+Existing password hashes remain valid. A missing account `tokenVersion` counts
+as zero, so existing accounts need no backfill. Each login creates a distinct
+HS256 bearer token with an eight-hour lifetime.
+
+- A password reset or deactivation invalidates all previous sessions. Reactivating
+  an employee never restores those sessions. Requests already authorized may finish.
+- Sign out sends `POST /api/staff/logout` with the current bearer token and
+  immediately clears local staff state. A 204 confirms revocation for that session
+  only. Repeating the request with the same otherwise valid token also returns 204.
+  If confirmation fails, the browser warns the user. The token may still work
+  until expiry, successful revocation, password reset or deactivation.
+- A 401 from a protected request clears the matching session. A 403 means the
+  user lacks permission and stays signed in. A session database outage returns
+  503 on protected checks or logout. The client keeps the session on transient
+  request errors except when the user explicitly signs out.
+
+Pause authenticated traffic while replacing all older validators and deploying
+the matching client. Before listening, the API creates and checks a unique
+`jti` index and an `expiresAt` TTL index with `expireAfterSeconds: 0` on
+`revokedsessions`. Verify index permissions and readiness before resuming traffic.
+Only session identifiers and expiry times are needed for revocation. JWT expiry
+is enforced on requests even if MongoDB cleanup runs later.
+
+For rollback, keep authenticated traffic paused and restore client and server
+together. Preserve version fields, revocation records, indexes and current password
+hashes. Obtain authorization to rotate the signing key across all instances before
+reopening access so older validators cannot revive invalidated tokens.
+
 ## Tests
 
 Run from the project root on Windows.
@@ -59,9 +90,18 @@ Run from the project root on Windows.
 ```cmd
 npm.cmd --prefix server test
 npm.cmd --prefix client run build
+git diff --check
+git diff --stat
+git status --short
 ```
 
-The server suite uses MongoMemoryServer in isolation and may download a compatible MongoDB binary. It covers 12 existing scenarios and 40 workflow cases including legacy records, concurrent writes, authorization, privacy, start times and revision validation.
+The server suite uses MongoMemoryServer in isolation and may download a compatible MongoDB binary. The Phase 1 baseline is 88 tests, including 52 original event and workflow scenarios and 36 authentication cases. These cover signed claims, legacy accounts, simultaneous resets and logouts, database failures, index readiness and deferred client API responses.
+
+For a browser smoke test in an isolated workspace, delay staff requests, sign out
+and sign in as a different employee. Release the old responses and check that
+neither protected data nor errors cross accounts. Check that a 403 preserves
+the current session. Exercise approval, rejection, resubmission, public RSVP
+and cancellation separately from the automated API tests.
 
 ## AI development experience
 The original version was developed with another AI assistant and CodeZero. The following CodeZero activities were completed on the original version and verified by the developer:
