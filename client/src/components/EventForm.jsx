@@ -9,6 +9,8 @@ function toLocalInput(iso) {
 }
 
 export default function EventForm({ event, onSave, onCancel, employees, admin }) {
+  // Keep the revision paired with the draft even if managed data refreshes.
+  const [original] = useState(event);
   const [form, setForm] = useState(() => event
     ? { ...event, date: toLocalInput(event.date) }
     : empty);
@@ -24,8 +26,16 @@ export default function EventForm({ event, onSave, onCancel, employees, admin })
     setBusy(true);
     setError('');
     try {
-      await onSave({ ...form, date: new Date(form.date).toISOString(), capacity: Number(form.capacity) });
-      if (!event) setForm(empty);
+      const { title, description, location, category, banner } = form;
+      const data = {
+        title, description, location, category, banner, capacity: Number(form.capacity),
+        date: original && form.date === toLocalInput(original.date)
+          ? original.date : new Date(form.date).toISOString()
+      };
+      if (original) data.expectedRevision = original.revision;
+      if (admin && form.assignedEmployee !== original?.assignedEmployee)
+        data.assignedEmployee = form.assignedEmployee;
+      await onSave(data);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -36,6 +46,10 @@ export default function EventForm({ event, onSave, onCancel, employees, admin })
   return (
     <form className="card" onSubmit={submit}>
       <h2>{event ? 'Edit event' : 'Create event'}</h2>
+      {event?.rejectionReason && <p className="error">Changes requested — {event.rejectionReason}</p>}
+      {!admin && <p>{event?.approvalStatus === 'APPROVED'
+        ? 'Saving changes hides this event and pauses new registrations until an admin approves it again. Existing bookings stay intact.'
+        : 'An admin must approve your submission before it appears publicly.'}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       <label>Title<input name="title" value={form.title} onChange={change} maxLength={100} required /></label>
       <label>Location<input name="location" value={form.location} onChange={change} maxLength={100} required /></label>
@@ -45,7 +59,8 @@ export default function EventForm({ event, onSave, onCancel, employees, admin })
       <label>Category<input name="category" value={form.category || "General"} onChange={change} maxLength={60}/></label>
       <label>Banner image URL<input name="banner" type="url" value={form.banner || ""} onChange={change}/></label>
       {admin && <label>Assigned employee<select name="assignedEmployee" value={form.assignedEmployee || ""} onChange={change}><option value="">Unassigned</option>{employees.filter(u=>u.active || u._id===form.assignedEmployee).map(u=><option key={u._id} value={u._id}>{u.name}</option>)}</select></label>}
-      <button disabled={busy}>{event ? 'Save changes' : 'Create event'}</button>
+      <button disabled={busy}>{busy ? 'Saving…' : !admin && event?.approvalStatus === 'REJECTED'
+        ? 'Resubmit for approval' : event ? 'Save changes' : admin ? 'Create event' : 'Submit for approval'}</button>
       {event && <button type="button" className="secondary" onClick={onCancel}>Cancel</button>}
     </form>
   );

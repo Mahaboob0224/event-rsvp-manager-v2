@@ -27,6 +27,11 @@ const eventSchema = new Schema({
   banner: {type:String, maxlength:1000, validate: v=>!v||/^https:\/\//i.test(v)},
   assignedEmployee: {type:Schema.Types.ObjectId,ref:"User",default:null},
   createdBy: {type:Schema.Types.ObjectId,ref:"User"},
+  approvalStatus: { type: String, enum: ['PENDING','APPROVED','REJECTED'] },
+  revision: { type: Number, min: 0, validate: Number.isSafeInteger },
+  rejectionReason: { type: String, trim: true, maxlength: 500 },
+  reviewedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+  reviewedAt: Date,
   attendees: [attendeeSchema]
 }, { timestamps: true });
 
