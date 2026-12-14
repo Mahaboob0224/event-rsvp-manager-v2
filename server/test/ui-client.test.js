@@ -10,9 +10,9 @@ const password = () => import('../../client/src/components/PasswordInput.js');
 function browser(saved, dark) {
   const values = new Map([['rsvp.theme', saved]]);
   return {
-    localStorage: { getItem: key => values.get(key), setItem: (k,v) => values.set(k,v) },
-    matchMedia: query => ({ matches: dark && query === '(prefers-color-scheme: dark)' }),
-    document: { documentElement: { dataset: {}, style: {} } }
+    localStorage: { getItem: (key) => values.get(key), setItem: (k, v) => values.set(k, v) },
+    matchMedia: (query) => ({ matches: dark && query === '(prefers-color-scheme: dark)' }),
+    document: { documentElement: { dataset: {}, style: {} } },
   };
 }
 
@@ -36,7 +36,11 @@ test('explicit choices survive reload and override either system setting', async
 test('blocked storage still permits switching', async () => {
   const { initialTheme, applyTheme } = await theme();
   const env = browser(null, true);
-  Object.defineProperty(env, 'localStorage', { get() { throw Error('blocked'); } });
+  Object.defineProperty(env, 'localStorage', {
+    get() {
+      throw Error('blocked');
+    },
+  });
   assert.equal(initialTheme(env), 'dark');
   applyTheme('light', env);
   assert.equal(env.document.documentElement.dataset.theme, 'light');
@@ -52,7 +56,9 @@ test('theme button names the destination and cannot submit', async () => {
 test('password controls start masked and preserve native validation', async () => {
   const { default: Password } = await password();
   for (const required of [true, false]) {
-    const html = render(h(Password, { label: 'New password', required, minLength: 12, autoComplete: 'new-password' }));
+    const html = render(
+      h(Password, { label: 'New password', required, minLength: 12, autoComplete: 'new-password' }),
+    );
     assert.match(html, /type="password"/);
     assert.match(html, /name="password"/);
     assert.match(html, /minlength="12"/i);

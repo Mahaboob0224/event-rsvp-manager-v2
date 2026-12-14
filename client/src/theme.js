@@ -10,7 +10,7 @@ export function initialTheme(env = window) {
   return env.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
-export const opposite = mode => mode === 'dark' ? 'light' : 'dark';
+export const opposite = (mode) => (mode === 'dark' ? 'light' : 'dark');
 
 export function applyTheme(mode, env = window, persist = true) {
   const root = env.document.documentElement;

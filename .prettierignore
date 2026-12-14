@@ -1,0 +1,12 @@
+**/node_modules/
+**/dist/
+**/build/
+**/coverage/
+**/generated/
+**/.cache/
+**/fixtures/
+**/.env*
+**/screenshots/
+**/reports/
+**/.code0/
+**/package-lock.json

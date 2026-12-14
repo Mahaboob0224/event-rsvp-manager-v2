@@ -195,9 +195,16 @@ Searchable event listings with availability and registration status.
 
 ## Testing
 
+Use Node 24.x and npm 11 at the repository root. On Windows, run these commands in Command Prompt or use `npm.cmd` in PowerShell. The root install supplies ESLint and Prettier. The separate client and server installs use their own lockfiles.
+
 ```cmd
-npm test --prefix server
-npm run build --prefix client
+npm ci --include=dev
+npm run install:deps
+npm run lint
+npm run format:check
+npm test
+npm run build
+npm run smoke:production
 git diff --check
 ```
 
@@ -210,7 +217,12 @@ Tests use isolated MongoDB Memory Server instances; a compatible MongoDB binary 
 | Authentication additions | 36 |
 | UI additions | 6 |
 | Production readiness, hosting, startup and login throttling | 8 |
-| **Total** | **102** |
+| Client response handling and server validation | 6 |
+| **Total** | **108** |
+
+Run `npm run format` to rewrite handwritten sources and review the diff. Use PascalCase for React components and Mongoose models, camelCase for handlers and utilities, and descriptive state setters. Client components call the relative API through `client/src/api.js`. Express routes apply authorization and atomic update filters before returning data. Keep validation errors safe for public display.
+
+For Railway parity, run `npm run build:railway` in a disposable checkout. Railway runs `npm start` with its environment settings. The smoke test above uses temporary credentials and MongoDB and requires server development dependencies.
 
 The original checkpoint had 94 passing tests. The expanded local suite passed with zero failures or skips. Client regression tests cover markup and state logic. Verify the complete browser workflows separately before release.
 

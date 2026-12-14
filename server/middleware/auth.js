@@ -11,7 +11,11 @@ async function session(req) {
   const bearer = values.length === 1 && /^Bearer (\S+)$/i.exec(values[0]);
   const claims = bearer && decode(bearer[1]);
   if (!claims) throw unauthorized();
-  const record = await User.findById(claims.sub).lean().catch(() => { throw unavailable(); });
+  const record = await User.findById(claims.sub)
+    .lean()
+    .catch(() => {
+      throw unavailable();
+    });
   const version = record?.tokenVersion === undefined ? 0 : record.tokenVersion;
   if (record?.active !== true || version !== claims.tokenVersion) throw unauthorized();
   req.user = User.hydrate(record);
@@ -34,15 +38,18 @@ async function logout(req, res) {
   const { jti, exp } = await session(req);
   const expiresAt = new Date(exp * 1000);
   try {
-    const result = await RevokedSession.updateOne({ jti }, {
-      $setOnInsert: { expiresAt }
-    }, { upsert: true });
-    if (!result.acknowledged || !(result.matchedCount || result.upsertedCount))
-      throw unavailable();
+    const result = await RevokedSession.updateOne(
+      { jti },
+      {
+        $setOnInsert: { expiresAt },
+      },
+      { upsert: true },
+    );
+    if (!result.acknowledged || !(result.matchedCount || result.upsertedCount)) throw unavailable();
   } catch (error) {
     if (error.code !== 11000) throw unavailable();
     try {
-      if (!await RevokedSession.exists({ jti, expiresAt })) throw unavailable();
+      if (!(await RevokedSession.exists({ jti, expiresAt }))) throw unavailable();
     } catch {
       throw unavailable();
     }

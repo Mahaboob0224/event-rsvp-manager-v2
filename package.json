@@ -5,11 +5,22 @@
     "node": "24.x"
   },
   "scripts": {
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write client/src client/index.html client/vite.config.js server/**/*.js server/*.js scripts/*.cjs eslint.config.mjs",
+    "format:check": "prettier --check client/src client/index.html client/vite.config.js server/**/*.js server/*.js scripts/*.cjs eslint.config.mjs",
     "install:deps": "npm ci --prefix server --include=dev && npm ci --prefix client --include=dev",
     "build": "npm run build --prefix client",
     "build:railway": "npm ci --prefix server --omit=dev && npm ci --prefix client --include=dev && npm run build --prefix client",
     "start": "node server/server.js",
     "test": "npm test --prefix server",
     "smoke:production": "node scripts/smoke-production.cjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "eslint": "^9.39.0",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.0.1",
+    "globals": "^16.5.0",
+    "prettier": "^3.7.0"
   }
 }

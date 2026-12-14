@@ -16,17 +16,25 @@ before(async () => {
   process.env.JWT_SECRET = require('node:crypto').randomBytes(32).toString('hex');
   db = await MongoMemoryServer.create();
   await mongoose.connect(db.getUri());
-  await User.create({ name: 'Admin', email: 'admin@example.org', role: 'admin', passwordHash: await hash(password) });
+  await User.create({
+    name: 'Admin',
+    email: 'admin@example.org',
+    role: 'admin',
+    passwordHash: await hash(password),
+  });
   admin = await login('admin@example.org');
 });
 after(async () => {
   await mongoose.disconnect();
   await db?.stop();
 });
-const me = token => request.get('/api/staff/me').set('Authorization', token);
-const logout = token => request.post('/api/staff/logout').set('Authorization', token);
-const update = (id, changes) => request.patch('/api/staff/employees/' + id)
-  .set('Authorization', admin).send(changes);
+const me = (token) => request.get('/api/staff/me').set('Authorization', token);
+const logout = (token) => request.post('/api/staff/logout').set('Authorization', token);
+const update = (id, changes) =>
+  request
+    .patch('/api/staff/employees/' + id)
+    .set('Authorization', admin)
+    .send(changes);
 
 test('logout is repeatable and revokes only this session', async () => {
   const other = await login('admin@example.org');
@@ -39,7 +47,12 @@ test('logout is repeatable and revokes only this session', async () => {
 for (const change of ['password', 'reactivation']) {
   test(change + ' invalidates all previous sessions', async () => {
     const email = change + '@example.org';
-    const user = await User.create({ name: change, email, role: 'employee', passwordHash: await hash(password) });
+    const user = await User.create({
+      name: change,
+      email,
+      role: 'employee',
+      passwordHash: await hash(password),
+    });
     const tokens = [await login(email), await login(email)];
     if (change === 'password') {
       await update(user.id, { password: password + '2' }).expect(200);
