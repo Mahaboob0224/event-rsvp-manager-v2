@@ -1,252 +1,135 @@
-## 🚀 Live Demo
+# RSVP Studio
 
-[Launch RSVP Studio](https://rsvpstudio.up.railway.app)
+**Event RSVP Manager V2** · Frigga Cloud Software Developer Intern assessment · Neeli Mahaboob Peera
 
-# Event RSVP Manager V2 — RSVP Studio
+[GitHub repository](https://github.com/Mahaboob0224/event-rsvp-manager-v2) · [Live application](https://rsvpstudio.up.railway.app) · [Activity report (PDF)](docs/CodeZero_Development_Activity_Report.pdf) · [Editable report (DOCX)](docs/CodeZero_Development_Activity_Report.docx)
 
-A MERN full-stack application for public event discovery, attendee registration and secure staff-led event management. Developed by **Neeli Mahaboob Peera** for the Frigga Cloud Software Developer Intern assessment.
+RSVP Studio lets visitors reserve seats without an account. Employees prepare events and manage registrations. Administrators decide which employee submissions go public and oversee capacity across the team.
 
-**Repository:** https://github.com/Mahaboob0224/event-rsvp-manager-v2  
-**Verified checkpoint:** `96e1982` (`master`)  
-**Local verification:** All 94 baseline tests and eight production regression tests passed. The Vite production build passed.
+**Version note.** The screenshots and verification results describe the local assessment build on `feature/premium-visual-enhancement`. The Railway link points to the hosted application, which may show an earlier design.
 
-## Deploy one service on Railway
+![Dark homepage with the venue photograph, Explore events button and event cards](docs/screenshots/homepage.webp)
 
-Use the repository root with Node 24.x and npm 11. Railway reads `railway.json` and uses Railpack, `npm run build:railway` and `npm start`. Generate a public HTTPS domain. Express serves the Vite build and the relative API on the same origin. No separate frontend service is needed.
+## From submission to registration
 
-Set these service variables before starting.
+1. **Administrator** — Create an employee account, assign events and monitor registrations, upcoming events and seat utilization. Events created by an administrator are approved immediately.
+2. **Employee** — Create a future event with a location, date, capacity, category and optional banner. Employee submissions enter the pending queue. Employees manage the events available to their account.
+3. **Review** — An administrator approves the current revision or rejects it with feedback. Employees can revise and resubmit. The API checks the revision to prevent a stale decision from overwriting newer work. Pending and rejected events stay out of public search.
+4. **Visitor** — Search by title, category or location, filter by availability and submit a name and email. An atomic database update checks eligibility, remaining seats and duplicate email addresses.
+5. **Staff** — Review attendee lists, cancel registrations and export CSV data within the account's permissions. Administrators can also edit or deactivate employees.
 
-- Set `NODE_ENV=production`. Let Railway inject `PORT`. The server listens on all interfaces and defaults to 5000 locally.
-- Store the Atlas connection string with database name in `MONGO_URI`. Allow the service's outbound address in Atlas network access and grant the database user permission to read, write and create indexes for this database. Verify connectivity from Railway.
-- Generate a private random `JWT_SECRET` of at least 32 characters. Set `ADMIN_EMAIL` and a unique `ADMIN_PASSWORD` (12–128 characters) for initial bootstrap. Existing admins are preserved. Keep credentials out of Git and client variables. Root startup uses injected variables without loading a dotenv file.
+## Interface and accessibility
 
-Railway checks `/api/health` for up to 300 seconds and retries failed starts up to three times. An uncached 200 requires a connected database and successful ping within two seconds. A 503 means the database is unavailable. Check Atlas access, session indexes and service variables if startup fails.
+The cinematic homepage uses a dark gradient over local venue photography. The theme switch follows the system setting on first use and remembers a saved preference. Reduced-motion settings disable the title animation and scroll effect. Keyboard focus, labelled controls and a reusable show/hide password button support form navigation.
 
-Login allows ten attempts per minute per socket IP per process. Successful authentication resets that counter. Clients behind one proxy can share the limit, and replicas have independent counters. Verify ingress isolation and forwarded header rewriting before trusting proxy headers. See [Railway request headers](https://docs.railway.com/networking/public-networking/specs-and-limits).
+The public grid keeps a consistent cover area. A valid organizer banner takes priority. An absent or broken banner uses the Music, Business, Sports, Arts or Technology photo, with General for other categories. If the local photo fails, the card keeps a static gradient and stops retrying. The eight local WebPs total **1,047,938 bytes**. See [photo sources and licensing](client/IMAGE-CREDITS.md).
 
-### Local production checks
+### Local screenshots
 
-Run from the root with Node 24 and npm 11.
+The screenshots use synthetic records. The solid teal City run banner demonstrates organizer image priority. The business card demonstrates recovery from a broken URL. Open any image for a closer look.
 
-```sh
-npm run install:deps
-npm test
-npm run build
-npm run smoke:production
-npm run smoke:production -- --interactive
-```
+| Light homepage | Explore events |
+| --- | --- |
+| ![Light homepage with venue photography](docs/screenshots/homepage-light.webp) | ![Search, availability filter and six sample events](docs/screenshots/event-exploration.webp) |
 
-The smoke check starts a disposable MongoDB and a production server on a temporary port. Interactive mode stays open until Enter or Ctrl+C. Use an isolated development machine because the server binds all interfaces. The Railway build installs only runtime server packages. Run `npm run install:deps` again after `npm run build:railway` to restore the test tools.
+| Administrator dashboard | Employee dashboard |
+| --- | --- |
+| ![Administrator approval count and capacity charts](docs/screenshots/admin-dashboard.webp) | ![Employee overview and assigned event capacity](docs/screenshots/employee-dashboard.webp) |
 
-## Features
+### Staff sign-in and mobile layout
 
-- Public event browsing and RSVP without a participant account.
-- Capacity tracking and atomic registration updates to prevent duplicate registrations and overbooking.
-- Admin and employee dashboards, employee account management and event assignment.
-- Employee-created events require administrator approval; pending and rejected events are not publicly listed. Employees can revise and resubmit rejected events.
-- Staff authentication with signed JWTs, salted scrypt password hashes, role checks and scoped event access.
-- Server-side logout, session-specific revocation and account-wide invalidation after password resets or deactivation.
-- Attendee management and CSV export with masked attendee information in staff responses.
-- Responsive light/dark themes, persisted preference, system-theme detection and accessible password visibility controls.
+The split-screen sign-in pairs an empty form with a venue photograph. On narrow screens the photograph stacks above the form. The public event grid collapses to one column.
 
-## Technology stack
+![Staff sign-in with email and password fields](docs/screenshots/staff-login.webp)
 
-| Layer | Technology |
-|---|---|
-| Frontend | React, Vite, CSS, JavaScript |
-| Backend | Node.js, Express |
-| Database | MongoDB / MongoDB Atlas, Mongoose |
-| Security | Node crypto, scrypt, HS256 JWT, MongoDB session revocation |
-| Testing | Node test runner, Supertest, mongodb-memory-server |
-| Development | VS Code, Git, GitHub, CodeZero |
+<img src="docs/screenshots/mobile-homepage.webp" alt="Mobile homepage with stacked navigation and a single event column" width="320">
 
 ## Architecture
 
-```text
-Public visitors / Admin / Employee
-              |
-       React + Vite UI
-              |
-       API client (api.js)
-              |
-       Express REST API
-       /             \\
- Events routes    Staff routes + auth middleware
-       \\             /
-         Mongoose models
-              |
- MongoDB: Events, Users, RevokedSessions
-```
-
-Events contain embedded attendee records. The registration operation checks eligibility, capacity and email uniqueness in an atomic database update. Staff routes enforce authentication and authorization on the server, independently of UI controls. JWTs have an eight-hour lifetime; session identifiers support individual revocation, and account token versions invalidate older sessions. Revocation records expire using a TTL index. Database revocation failures fail closed.
-
-### Repository structure
+RSVP Studio uses the **MERN** stack. React renders the public and staff views. Vite builds the client. A shared API client sends relative requests to Express on Node.js. Express enforces role and event access before Mongoose reads or updates MongoDB. Event documents embed registrations. User and revoked-session records support staff authentication.
 
 ```text
 client/
+  public/images/rsvp/   Local WebP photography
   src/
-    App.jsx, api.js, main.jsx, styles.css, theme.js
-    components/   # EventForm, AttendeeList, ThemeToggle, PasswordInput
+    App.jsx             Routes, forms and dashboards
+    api.js              Requests and session handling
+    components/         Approval, attendee, event, password and theme controls
+    styles.css          Layout and theme rules
+    theme.js            Theme selection and storage
 server/
-  app.js, server.js
-  middleware/auth.js
-  models/         # Event, User, RevokedSession
-  routes/         # events, staff
-  services/security.js
-  test/           # events, sessions, auth, auth-client, ui-client
-  .env.example
+  app.js, server.js     Express application and startup
+  middleware/           Authentication and access checks
+  models/               Event, User and RevokedSession
+  routes/               Event and staff endpoints
+  services/             Security helpers
+  test/                 Regression suite
+scripts/                Production smoke checks
+docs/                   Activity reports and screenshots
+railway.json            Build, start and health settings
 ```
 
-## Getting started
+### Authentication and sessions
 
-Prerequisites include Node.js 24.x, npm 11, Git, and MongoDB Atlas or a local MongoDB instance.
+Staff passwords use salted scrypt hashes. The browser keeps the signed JWT in session storage. Protected requests use a bearer token. Public event requests and login omit it. The server validates claims and checks account state, token version and session revocation. Tokens expire after eight hours.
 
-Clone and install dependencies from Windows CMD:
+Signing out revokes one session. Password resets and account deactivation invalidate older sessions across devices. A TTL index expires revocation records. A current-session 401 clears the client session, while an obsolete response cannot sign out a replacement session. Login throttling is process-local, which matters when scaling across instances.
 
-```cmd
+## Run locally
+
+Use Node.js 24.x, npm 11, Git and a dedicated local MongoDB database or Atlas development database. Run these commands from the parent directory of a new checkout, or skip cloning if you already have the assessment source.
+
+```sh
 git clone https://github.com/Mahaboob0224/event-rsvp-manager-v2.git
 cd event-rsvp-manager-v2
-npm ci --prefix server
-npm ci --prefix client
-copy server\.env.example server\.env
-```
-
-On macOS/Linux, replace the copy command with `cp server/.env.example server/.env`.
-
-Edit `server/.env` using your own values:
-
-```dotenv
-PORT=5000
-MONGO_URI=mongodb://127.0.0.1:27017/event_rsvp
-JWT_SECRET=<unique-random-secret>
-ADMIN_EMAIL=admin@example.com
-ADMIN_PASSWORD=<unique-strong-password>
-```
-
-For Atlas, use your own connection URI, create a database user and configure network access. Generate a secret locally with:
-
-```cmd
-node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
-```
-
-Use a unique admin password of at least 12 characters. Never commit `.env`, real credentials or JWTs. The initial startup creates an admin if none exists; changing the environment password does not reset an existing account.
-
-### Run locally
-
-Terminal 1, from the repository root:
-
-```cmd
-npm run start --prefix server
-```
-
-Terminal 2:
-
-```cmd
-npm run dev --prefix client
-```
-
-Open the URL printed by Vite (normally `http://localhost:5173`). Staff login uses the configured admin account. The development frontend proxies API requests to the backend.
-
-## Demonstration workflow
-
-1. Sign in as admin and create a test employee.
-2. Sign in as the employee and create a future event; verify it is pending.
-3. Sign in as admin and approve the event.
-4. Open the public event listing and register an attendee.
-5. Review attendee management and CSV export using an authorized staff account.
-6. Test light/dark mode, refresh persistence and password visibility.
-7. Use separate browser profiles to demonstrate individual logout and account-wide invalidation after a password reset.
-
-This walkthrough is the local demo. A hosted demo URL has not been supplied or verified. Local application screenshots are included below.
-
-## Application screenshots
-
-The following screenshots show the locally running application in dark mode.
-
-### Public homepage
-
-![Public homepage](docs/screenshots/homepage.webp)
-
-Public landing page with the dark theme and event discovery.
-
-### Staff sign-in
-
-![Staff sign-in](docs/screenshots/staff-login.webp)
-
-Staff login with a masked password and visibility control.
-
-### Administrator dashboard
-
-![Administrator dashboard](docs/screenshots/admin-dashboard.webp)
-
-Administrative navigation, approval queue count and event capacity metrics.
-
-### Employee dashboard
-
-![Employee dashboard](docs/screenshots/employee-dashboard.webp)
-
-Employee workspace with event and registration metrics.
-
-### Event exploration
-
-![Event exploration](docs/screenshots/event-exploration.webp)
-
-Searchable event listings with availability and registration status.
-
-## Testing
-
-Use Node 24.x and npm 11 at the repository root. On Windows, run these commands in Command Prompt or use `npm.cmd` in PowerShell. The root install supplies ESLint and Prettier. The separate client and server installs use their own lockfiles.
-
-```cmd
-npm ci --include=dev
+npm ci
 npm run install:deps
-npm run lint
-npm run format:check
-npm test
-npm run build
-npm run smoke:production
-git diff --check
 ```
 
-Tests use isolated MongoDB Memory Server instances; a compatible MongoDB binary may be downloaded on first run. Do not point tests at production data.
+Copy `server/.env.example` to `server/.env`. Use `copy server\.env.example server\.env` in Windows CMD or `cp server/.env.example server/.env` on macOS/Linux. Replace all placeholders locally.
 
-| Test group | Passed |
-|---|---:|
-| Upgraded baseline | 12 |
-| Event approval additions | 40 |
-| Authentication additions | 36 |
-| UI additions | 6 |
-| Production readiness, hosting, startup and login throttling | 8 |
-| Client response handling and server validation | 6 |
-| **Total** | **108** |
+| Variable | Local configuration |
+| --- | --- |
+| `PORT` | Use `5000` to match the Vite proxy. |
+| `MONGO_URI` | Use a development connection string including the database name. |
+| `JWT_SECRET` | Generate a private random value of at least 32 characters. |
+| `ADMIN_EMAIL` | Supply a private bootstrap administrator address. |
+| `ADMIN_PASSWORD` | Supply a unique 12–128 character bootstrap password. |
 
-Run `npm run format` to rewrite handwritten sources and review the diff. Use PascalCase for React components and Mongoose models, camelCase for handlers and utilities, and descriptive state setters. Client components call the relative API through `client/src/api.js`. Express routes apply authorization and atomic update filters before returning data. Keep validation errors safe for public display.
+Never commit environment files or place secrets in client variables. Startup creates an initial administrator if needed. Changing the bootstrap password does not reset an existing account.
 
-For Railway parity, run `npm run build:railway` in a disposable checkout. Railway runs `npm start` with its environment settings. The smoke test above uses temporary credentials and MongoDB and requires server development dependencies.
+Start the API with `npm run start --prefix server`. In a second terminal at the repository root, run `npm run dev --prefix client`. Open the address Vite prints, normally `http://localhost:5173`. Use your locally configured administrator account for the staff workflow. On Windows, use `npm.cmd` if PowerShell blocks the npm script.
 
-The original checkpoint had 94 passing tests. The expanded local suite passed with zero failures or skips. Client regression tests cover markup and state logic. Verify the complete browser workflows separately before release.
+## Verification
 
-## AI-assisted development experience
+The final local run used Node.js 24.24.0 and npm 11.21.3. The automated suite uses the Node test runner, Supertest and temporary MongoDB instances. The first run may download a MongoDB binary.
 
-CodeZero was used for repository analysis, formal implementation plans, security review, code changes, regression tests and verification. The developer approved plans, resolved permission checkpoints, performed local manual testing and committed changes.
+| Check | Recorded result |
+| --- | --- |
+| `npm run lint` | ESLint passed with zero warnings or errors. |
+| `npm run format:check` | Prettier passed. Use `npm run format` only when intentionally rewriting files. |
+| `npm test` | **108 automated regression tests passed** with zero failures, cancellations or skips. |
+| Separate cover exercise | **27 additional image fallback checks passed** across nine category inputs and three banner inputs. These are outside the automated suite. |
+| Browser verification | Home, Explore and login at 390, 768 and 1440 px in both themes. Keyboard focus, motion, overflow, search, RSVP, login and both staff roles passed with synthetic data. |
+| `npm run build` | Vite production build passed. |
+| `git diff --check` | No whitespace errors. |
 
-| CodeZero task | Outcome |
-|---|---|
-| Event approval workflow | Pending/approved/rejected lifecycle, public filtering and concurrency checks; 52 tests passed |
-| Authentication security audit | Identified session invalidation, logout and JWT validation gaps; scoped remediation |
-| Session security implementation and testing | Persistent revocation, token versions, strict claims and stale-response handling; 88 tests passed |
-| Global theme support | Persisted light/dark mode and shared navigation toggle |
-| Password visibility | Reusable accessible control across login and employee forms; UI work brought total to 94 tests |
+### Railway and production checks
 
-The separate CodeZero development activity report contains evidence, limitations and Git checkpoints.
+[Railway configuration](railway.json) uses Railpack to build one service from the repository root. Express serves the compiled client and API on the same origin. Configure the private server variables above in Railway, set `NODE_ENV=production` and use Railway's injected `PORT`. Allow database access and index creation. The service starts with `npm start` and checks `/api/health` with a 300-second timeout and up to three retries on failure.
 
-### CodeZero Development Activity Report
+To reproduce the **local** production checks, stop Vite and use a disposable copy outside hidden directories. The Railway build omits server development packages. Restore them only in the test copy for the temporary database fixture.
 
-| Document | Access |
-|---|---|
-| PDF report | [View PDF report](docs/CodeZero_Development_Activity_Report.pdf) |
-| Word document | [View or download Word report](docs/CodeZero_Development_Activity_Report.docx) |
+```sh
+npm run build:railway
+npm ci --prefix server --include=dev
+npm run smoke:production
+```
 
-## Limitations and deployment notes
+The isolated build passed. The smoke test verified health, static assets, route refresh, event listing, JSON 404 handling and administrator login. It used a disposable database. These checks do not establish which revision is live.
 
-The final checkpoint was verified locally, not in a hosted production environment. Production deployment requires HTTPS, a same-origin API proxy or equivalent configuration, protected environment variables and a review of rate limiting and operational security. Login throttling is in-memory in the inspected upgrade baseline; distributed throttling was deferred. A separate comprehensive authorization audit, additional edge-case phase and component-refactoring phase were not performed. Passing tests do not establish that the application is vulnerability-free.
+## Working with CodeZero
+
+I reviewed plans and checked changes against the application. CodeZero helped implement approval and session rules, reuse theme and password controls, review API failures and prepare the visual update. When browser automation was blocked, I ran the local verification scripts and supplied the results. Separating component checks from browser evidence made it clear which behavior each test actually covered.
+
+The [development activity report](docs/CodeZero_Development_Activity_Report.pdf) describes five activities, their verification and the engineering lessons behind them. The [Word version](docs/CodeZero_Development_Activity_Report.docx) contains the same material.

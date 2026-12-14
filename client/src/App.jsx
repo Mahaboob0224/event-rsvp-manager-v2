@@ -10,10 +10,40 @@ const link = (p, t) => <a href={'#' + p}>{t}</a>;
 const date = (e) =>
   new Date(e.date).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const open = (e) => e.seatsLeft > 0 && new Date(e.date) > new Date();
-function Card({ e, children }) {
+const categories = new Set(['music', 'business', 'sports', 'arts', 'technology']);
+
+function EventCover({ banner, category }) {
+  const name = category?.trim().toLowerCase();
+  const fallback = `/images/rsvp/${categories.has(name) ? name : 'general'}.webp`;
+  const [source, setSource] = useState(banner?.trim() || fallback);
   return (
-    <article className="card event-tile">
-      {e.banner && <img className="banner" src={e.banner} alt="" referrerPolicy="no-referrer" />}
+    <div className="event-cover">
+      {source && (
+        <img
+          key={source}
+          src={source}
+          alt=""
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setSource(source === fallback ? null : fallback)}
+        />
+      )}
+    </div>
+  );
+}
+
+function Card({ e, children, publicView = false }) {
+  return (
+    <article className={publicView ? 'card event-tile public-event' : 'card event-tile'}>
+      {publicView ? (
+        <EventCover
+          key={JSON.stringify([e._id, e.banner, e.category])}
+          banner={e.banner}
+          category={e.category}
+        />
+      ) : (
+        e.banner && <img className="banner" src={e.banner} alt="" referrerPolicy="no-referrer" />
+      )}
       <div className="eyebrow">
         {e.category || 'General'} ·{' '}
         {e.approvalStatus && e.approvalStatus !== 'APPROVED'
@@ -326,23 +356,25 @@ export default function App() {
           </p>
         )}
         {path === '/login' || (staff && ready && !user) ? (
-          <form
-            className="card narrow"
-            onSubmit={(ev) => {
-              ev.preventDefault();
-              const data = Object.fromEntries(new FormData(ev.currentTarget));
-              signIn(data);
-            }}
-          >
-            <div className="eyebrow">Secure workspace</div>
-            <h1>Staff sign in</h1>
-            <label>
-              Email
-              <input name="email" type="email" required />
-            </label>
-            <PasswordInput label="Password" required autoComplete="current-password" />
-            <button disabled={busy}>Sign in</button>
-          </form>
+          <div className="card staff-login">
+            <div className="login-venue" aria-hidden="true" />
+            <form
+              onSubmit={(ev) => {
+                ev.preventDefault();
+                const data = Object.fromEntries(new FormData(ev.currentTarget));
+                signIn(data);
+              }}
+            >
+              <div className="eyebrow">Secure workspace</div>
+              <h1>Staff sign in</h1>
+              <label>
+                Email
+                <input name="email" type="email" required />
+              </label>
+              <PasswordInput label="Password" required autoComplete="current-password" />
+              <button disabled={busy}>Sign in</button>
+            </form>
+          </div>
         ) : staff ? (
           !ready || !user ? (
             <p>Loading workspace…</p>
@@ -518,7 +550,7 @@ export default function App() {
                 <h1>
                   Make time for
                   <br />
-                  something memorable.
+                  something <em>memorable.</em>
                 </h1>
                 <p>Discover events, reserve your seat and be part of the experience.</p>
                 <a className="cta" href="#/events">
@@ -552,7 +584,7 @@ export default function App() {
                     (!filter || open(e)),
                 )
                 .map((e) => (
-                  <Card key={e._id} e={e}>
+                  <Card key={e._id} e={e} publicView>
                     {open(e) ? (
                       link('/register/' + e._id, 'Register now →')
                     ) : (
